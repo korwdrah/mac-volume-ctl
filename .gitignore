@@ -1,0 +1,24 @@
+# macOS
+.DS_Store
+
+# Xcode local state and build products
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Release artifacts
+dist/
+*.dmg
+*.dSYM/
+
+# Local credentials and signing files
+.env
+.env.local
+*.p12
+*.p8
