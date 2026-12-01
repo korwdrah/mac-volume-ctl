@@ -75,8 +75,8 @@ M1 先使用指定 PID 验证单会话，PrototypeAudioController 与正式 Audi
 
 - `ProcessTapSession` 是 `final class`，由控制线程串行调用。`start(processObjects:outputDeviceID:gain:) throws` 按 tap → 聚合设备 → 格式校验 → 回调 → 启动的顺序创建，任一步失败即逆序回滚；`stop() -> Error?` 幂等，清理顺序为停止设备 → 注销回调 → 销毁聚合设备 → 销毁 tap，失败后保留可重试状态。gain state 仅在设备确认停止或回调注销后释放，异步的设备销毁不作为依据。
 - `ProcessTapBackend` 协议定义 9 个资源操作；`IOProcID` 是对 Core Audio 回调令牌的 `Hashable` 包装，因为 SDK 把该令牌声明为函数指针类型。
-- `GainProcessor.render` 按声道顺序配对输入与输出，平面与交错布局可任意组合；`validateAudioFormats` 只接受 Float32 packed、采样率与声道数相同的格式。
-- 权限闸门在注册 I/O 回调（`AudioDeviceCreateIOProcID`），该调用阻塞到用户作出选择；拒绝授权时 Core Audio 不报错，tap 只给出静音，原声不受影响。控制器在启动前用 `tcc_authorization_preflight`（私有符号，缺失时视为未决定）预检，被拒时提示到系统设置。
+- `GainProcessor.render` 按声道顺序配对输入与输出，平面与交错布局可任意组合，在音频线程上零分配；`validateAudioFormats` 只接受小端 32 位 Float32 packed、采样率与声道数相同的格式。
+- 权限闸门在注册 I/O 回调（`AudioDeviceCreateIOProcID`），该调用阻塞到用户作出选择；拒绝授权时 Core Audio 不报错，tap 只给出静音，原声不受影响。控制器在启动前用 `tcc_authorization_preflight`（私有符号，签名只在 macOS 15 上核实，仅在该版本及以上调用，否则视为未决定）预检，被拒时提示到系统设置。
 - tap 使用 `CATapMutedWhenTapped`、私有、非独占的 stereo mixdown；聚合设备不设 `tapautostart`，它会使 `AudioDeviceStart` 阻塞到目标进程出声。实测 tap 与默认输出的格式均为交错立体声 Float32，采样率跟随输出设备。
 - ad-hoc 签名的系统授权绑定 cdhash，重新构建后需要重新授权。
 

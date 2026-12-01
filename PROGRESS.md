@@ -221,7 +221,7 @@ M4 可先以 VolumeSettings 接口和测试数据开发。用户可见的完整�
 ## 当前风险与待验证事项
 
 - Core Audio 增益处理链已在 macOS 15.8 的扬声器和蓝牙耳机上实测通过；设备中途切换、微信通话模式变化、多进程归并和强制终止恢复尚未验证。
-- 系统权限闸门在注册 I/O 回调；拒绝授权时 Core Audio 不报错且仅输出静音，应用依赖私有预检 `tcc_authorization_preflight` 识别；弹窗期间主线程阻塞。详见 [M1 验收记录](docs/acceptance/m1-audio-prototype.md)。
+- 系统权限闸门在注册 I/O 回调；拒绝授权时 Core Audio 不报错且仅输出静音，应用依赖私有预检 `tcc_authorization_preflight` 识别（仅 macOS 15 及以上调用）；弹窗期间主线程阻塞；长时蓝牙播放的时钟漂移未测。详见 [M1 验收记录](docs/acceptance/m1-audio-prototype.md)。
 - ad-hoc 签名的授权绑定 cdhash，每次重新构建都会重新弹窗；本地自签证书能否保留授权尚未验证。
 - 本机无完整 Xcode，开发依赖 Command Line Tools，XCTest 与 Instruments 不可用。
 - macOS 14.2 验收环境尚未准备，最低系统版本兼容性及私有预检在该版本的表现尚未验证。

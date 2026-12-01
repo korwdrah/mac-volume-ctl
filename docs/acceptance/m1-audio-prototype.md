@@ -8,13 +8,13 @@
 | --- | --- |
 | 机型 / 系统 | Mac16,12（MacBook Air，Apple Silicon），macOS 15.8（24H23） |
 | 工具链 | Command Line Tools 16.4，Swift 6.1.2，macOS 15.5 SDK，Swift 6 语言模式 |
-| 代码 | 分支 `feat/m1-audio-prototype`，提交 `c861274`…`a2b303e`；听音所用二进制在 `ac2bcca` 加后续三个提交的源码上构建 |
-| 应用包 | `build/AppVolume.app`，arm64，minos 14.2，bundle ID `com.korwdrah.AppVolume`，ad-hoc 签名，听音构建 cdhash `d245efdcf972be16d171c55920751cfe4f281788` |
+| 代码 | 分支 `feat/m1-audio-prototype`，提交 `c861274`…`e46c533`；A01–A03 听音所用二进制构建自 `a2b303e` 的源码，评审修复后的复验构建自 `e46c533` |
+| 应用包 | `build/AppVolume.app`，arm64，minos 14.2，bundle ID `com.korwdrah.AppVolume`，ad-hoc 签名；听音构建 cdhash `d245efdcf972be16d171c55920751cfe4f281788`，复验构建 cdhash `7d2a49d4fdbc452b6c4393fe9aff24e502ddbfc2` |
 | 输出设备 | 前期管线运行：MacBook Air扬声器（`BuiltInSpeakerDevice`，48000 Hz）；听音验收：WH-1000XM3 蓝牙耳机（44100 Hz）。两者均为交错立体声 Float32 |
 | 目标应用 | `afplay`（系统自带），播放 `/tmp/av-tone90.wav`：440 Hz 单声道 Int16，48000 Hz，振幅 8000/32767，90 秒 |
 | PID 识别 | `pgrep -x afplay`，经 `open build/AppVolume.app --args --pid <PID> --gain <0–1> [--stop-after <秒>]` 指定 |
 
-自动化测试：`swift test` 60 条通过（增益 4、原子状态 4、buffer 11、会话 11、格式 7、适配器 4、控制器 14、启动参数 4、RMS 测量 1）；`swift test --sanitize thread --filter AppVolumeTests.GainStateTests` 4 条通过且无竞争报告。
+自动化测试：`swift test` 71 条通过（增益 4、原子状态 4、buffer 13、会话 11、格式 9、适配器 7、控制器 18、启动参数 4、RMS 测量 1）；`swift test --sanitize thread --filter AppVolumeTests.GainStateTests` 4 条通过且无竞争报告。
 
 ## 预期
 
@@ -84,7 +84,7 @@
 | `tccutil reset AudioCapture` 后 | 15:35:55 重新弹窗并允许 |
 | 拒绝 | 15:37:41 用户拒绝后 Core Audio 不返回错误：回调照常注册、设备照常启动，tap 仅给出静音，原声不受影响（15:38 听音“正常音量”）；8 秒后按序清理无错误 |
 | 系统设置重新打开 | 15:44:49 用户在 系统设置 › 隐私与安全性 › 屏幕与系统音频录制 打开开关，TCC 记录恢复为允许；面板“打开系统设置…”使用同一深链 |
-| 预检 | 修复后：15:59:33 新构建返回 1（未决定）→ 照常启动并弹窗；16:00:39 返回 2（允许）→ 无弹窗直接处理 |
+| 预检 | 15:59:33 新构建返回 1（未决定）→ 照常启动并弹窗；16:00:39 返回 2（允许）→ 无弹窗直接处理；20:50:45 拒绝状态下返回 0 → 报告权限被拒并提示系统设置，未创建资源、未弹窗 |
 
 ## 偏差与修复
 
@@ -93,10 +93,24 @@
 | 15:52:02 听音段①未处理，预检报告“已拒绝”，但 TCC 记录为允许 | 预检调用的 `TCCAccessPreflight` 在 macOS 15 上已无第二个输出参数，返回值也不携带授权状态 | 改用 `tcc_authorization_preflight`（单参数，返回授权值），映射经 `testMapsTCCAuthValueToPermission` 先失败后通过 | 15:59:33 返回 1 → 弹窗；16:00:39 返回 2 → 直接处理 |
 | tap 与设备格式 | 计划假设 tap 为平面布局、需与设备布局匹配；实测默认输出为交错立体声，tap 在扬声器下为交错、蓝牙耳机下同为交错 | `render` 改为按声道配对，平面/交错可任意组合；格式校验要求 Float32、采样率与声道数相同 | 11 条 buffer 测试；真实运行格式日志 |
 
+## 整分支评审与修复
+
+独立评审（对照计划、PRD、ARCHITECTURE 与 AGENTS 约定）结论为需修改：1 项严重、9 项重要、5 项次要。按用户实际影响重新定级后修复 6 项，每项先写失败测试：
+
+| 问题 | 修复 | 提交 | 复验 |
+| --- | --- | --- | --- |
+| 实时回调内 `render` 每次分配 4 个堆数组 | 用栈上游标按声道配对，回调零分配；补字节数非 4 倍数、0 声道两条边界测试 | `e544e05` | 20:47:54–20:48:06 100% 正常，20:48:10–20:48:22 50% 明显变小（听音） |
+| `stringProperty` 经裸指针覆写 ARC 管理的 `CFString` | 按 Create 规则消费 +1 引用，空结果抛错 | `700a216` | 单元测试 3 条 |
+| 清理失败后面板“停止”被禁用；重试无解时提示“再次停止”；启动成功后旧错误未清除 | 暴露待清理资源、保持“停止”可用、提示改为重启、启动时清除旧错误 | `bf872df` | 单元测试 3 条 |
+| 格式校验接受大端或非 32 位的 Float32 | 拒绝；字节数按 Int 比较避免溢出 | `5bdef54` | 单元测试 2 条 |
+| 私有预检每次 `dlopen`，且签名只在 15.8 核实 | 符号只解析一次；仅 macOS 15 及以上调用 | `e46c533` | 单元测试 1 条；20:50:45 拒绝态返回 0 |
+
+延后与裁决：`ProcessTapSession` 的 `deinit` 兜底（M1 唯一持有者随应用退出，M2 引入多会话时补）、漂移补偿键（HAL 默认开启）、启动时主线程阻塞（计划接口为同步，M4 处理）、C target 目录与可执行 target 重叠（计划指定的布局，已验证工具链可构建）。
+
 ## 未执行与待验证
 
-- macOS 14.2 实机未执行（无环境），`tcc_authorization_preflight` 在该版本是否存在未验证；缺失时预检返回“未决定”，应用照常启动。
-- 修复后的预检在“已拒绝”状态下未复测（需再次点击拒绝）。依据：拒绝时 tccd 判定 authValue=0 已实测，该函数对 1、2 与 tccd 一致，映射有单元测试。
+- macOS 14.2 实机未执行（无环境）。私有预检 `tcc_authorization_preflight` 的签名只在 macOS 15.8 上核实，应用仅在 macOS 15 及以上调用它，14.x 视为“未决定”并照常启动。
+- 长时（数分钟以上）蓝牙播放的时钟漂移未测试。聚合设备未显式设置 `kAudioSubTapDriftCompensationKey`，coreaudiod 日志显示它默认为 tap 开启了漂移校正（"Turning on drift correction for tap"）。
 - 本地自签证书能否让授权跨构建保留：未评估。
 - 强制终止、设备中途切换、微信及目标应用矩阵、Instruments 性能分析：属 M4/M5，本次未执行。观察到默认输出在运行间隙由扬声器切换为蓝牙耳机后，新会话按启动时的默认输出自适应。
 - 主线程在系统弹窗期间阻塞：M4 应将会话启动移出主线程。
