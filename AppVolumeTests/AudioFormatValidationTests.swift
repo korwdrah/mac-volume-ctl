@@ -42,6 +42,28 @@ import Testing
         }
     }
 
+    @Test func testRejectsBigEndianFloat32() {
+        // Samples are scaled in native byte order; a big-endian stream
+        // would turn into noise.
+        var bigEndian = AudioStreamBasicDescription.float32(channels: 2, interleaved: true)
+        bigEndian.mFormatFlags |= kAudioFormatFlagIsBigEndian
+
+        #expect(throws: AudioFormatError.unsupportedFormat(side: .output)) {
+            try CoreAudioProcessTapBackend.validateAudioFormats(
+                input: .float32(channels: 2, interleaved: false), output: bigEndian)
+        }
+    }
+
+    @Test func testRejectsUnexpectedBitsPerChannel() {
+        var wide = AudioStreamBasicDescription.float32(channels: 2, interleaved: true)
+        wide.mBitsPerChannel = 64
+
+        #expect(throws: AudioFormatError.unsupportedFormat(side: .output)) {
+            try CoreAudioProcessTapBackend.validateAudioFormats(
+                input: .float32(channels: 2, interleaved: false), output: wide)
+        }
+    }
+
     @Test func testRejectsNonPCMInput() {
         #expect(throws: AudioFormatError.self) {
             try CoreAudioProcessTapBackend.validateAudioFormats(
@@ -61,6 +83,7 @@ extension AudioStreamBasicDescription {
         format.mFramesPerPacket = 1
         format.mBytesPerFrame = format.mBytesPerPacket
         format.mChannelsPerFrame = channels
+        format.mBitsPerChannel = 32
         return format
     }
 
@@ -69,6 +92,7 @@ extension AudioStreamBasicDescription {
         format.mFormatFlags = kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked | kAudioFormatFlagIsAlignedHigh
         format.mBytesPerPacket = 2 * channels
         format.mBytesPerFrame = 2 * channels
+        format.mBitsPerChannel = 16
         return format
     }
 

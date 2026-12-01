@@ -118,8 +118,8 @@ final class CoreAudioProcessTapBackend: ProcessTapBackend {
     // MARK: Format
 
     /// Accepts only the Float32 PCM layouts the pipeline can render: both
-    /// sides packed Float32 at one sample per packet, the same sample rate
-    /// and the same number of channels. Planar and interleaved buffers may
+    /// sides packed little-endian 32-bit Float32 at one sample per packet,
+    /// the same sample rate and the same number of channels. Planar and interleaved buffers may
     /// be mixed, `GainProcessor.render` pairs channels either way.
     static func validateAudioFormats(input: AudioStreamBasicDescription, output: AudioStreamBasicDescription) throws {
         try checkRenderable(input, side: .input)
@@ -135,12 +135,15 @@ final class CoreAudioProcessTapBackend: ProcessTapBackend {
     private static func checkRenderable(_ format: AudioStreamBasicDescription, side: AudioFormatError.Side) throws {
         let float32Packed: AudioFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked
         let interleaved = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0
-        let bytesPerPacket = UInt32(MemoryLayout<Float>.size) * (interleaved ? format.mChannelsPerFrame : 1)
+        // Compared as Int: a bogus channel count must not overflow.
+        let bytesPerPacket = MemoryLayout<Float>.size * (interleaved ? Int(format.mChannelsPerFrame) : 1)
         let renderable = format.mFormatID == kAudioFormatLinearPCM
             && format.mFormatFlags & float32Packed == float32Packed
+            && format.mFormatFlags & kAudioFormatFlagIsBigEndian == 0
+            && format.mBitsPerChannel == UInt32(MemoryLayout<Float>.stride * 8)
             && format.mFramesPerPacket == 1
-            && format.mBytesPerPacket == bytesPerPacket
-            && format.mBytesPerFrame == bytesPerPacket
+            && Int(format.mBytesPerPacket) == bytesPerPacket
+            && Int(format.mBytesPerFrame) == bytesPerPacket
             && format.mChannelsPerFrame > 0
             && format.mSampleRate.isFinite && format.mSampleRate > 0
         guard renderable else { throw AudioFormatError.unsupportedFormat(side: side) }
