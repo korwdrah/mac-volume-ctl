@@ -210,20 +210,21 @@ extension PrototypeAudioController {
     /// Core Audio reports no error when the permission is denied: measured on
     /// macOS 15.8, the I/O proc registers and starts and the tap only
     /// delivers silence. The only way to show a clear state is to ask TCC
-    /// directly, through the preflight call its own frameworks use; it is a
-    /// private symbol, so when it is missing the answer is `.unknown` and the
-    /// session starts as before.
+    /// directly, through the preflight call its own frameworks use. It is a
+    /// private symbol; where it is unavailable the answer is `.unknown` and
+    /// the session starts as before.
     nonisolated static func audioCapturePermission() -> AudioCapturePermission {
-        typealias Preflight = @convention(c) (CFString) -> UInt64
-        guard
-            let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY),
-            let symbol = dlsym(handle, "tcc_authorization_preflight")
-        else { return .unknown }
+        audioCapturePermission(authValue: TapPermissionPreflight.audioCaptureAuthValue())
+    }
 
-        let raw = unsafeBitCast(symbol, to: Preflight.self)("kTCCServiceAudioCapture" as CFString)
+    /// Maps an optional TCC auth value to the permission; nil means the
+    /// preflight is unavailable.
+    nonisolated static func audioCapturePermission(authValue: UInt64?) -> AudioCapturePermission {
+        let description = authValue.map { String($0) } ?? "unavailable"
         Logger(subsystem: "com.korwdrah.AppVolume", category: "permission")
-            .notice("audio capture preflight auth value \(raw, privacy: .public)")
-        return permission(rawValue: raw)
+            .notice("audio capture preflight auth value \(description, privacy: .public)")
+        guard let authValue else { return .unknown }
+        return permission(rawValue: authValue)
     }
 
     /// The system's current default output device.
@@ -240,5 +241,28 @@ extension PrototypeAudioController {
         guard status == noErr else { throw CoreAudioError(stage: .readProperty, status: status) }
         guard device != kAudioObjectUnknown else { throw ControllerError.noDefaultOutputDevice }
         return device
+    }
+}
+
+/// The private TCC preflight call, resolved once per process.
+private enum TapPermissionPreflight {
+    typealias Function = @convention(c) (CFString) -> UInt64
+
+    /// Nil where the call is missing or its signature is unverified. The
+    /// signature was read off the TCC framework of macOS 15.8, so earlier
+    /// systems do not use it.
+    static let function: Function? = {
+        guard #available(macOS 15, *) else { return nil }
+        guard
+            let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY),
+            let symbol = dlsym(handle, "tcc_authorization_preflight")
+        else { return nil }
+        // The framework stays loaded for the life of the process.
+        return unsafeBitCast(symbol, to: Function.self)
+    }()
+
+    static func audioCaptureAuthValue() -> UInt64? {
+        guard let function else { return nil }
+        return function("kTCCServiceAudioCapture" as CFString)
     }
 }

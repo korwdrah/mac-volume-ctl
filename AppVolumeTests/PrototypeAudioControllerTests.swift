@@ -34,6 +34,13 @@ import Testing
         #expect(PrototypeAudioController.permission(rawValue: raw) == expected)
     }
 
+    @Test func testUnavailablePreflightIsUndecided() {
+        // Older systems than the one the private call was verified on, or a
+        // missing symbol: start proceeds and lets the system prompt.
+        #expect(PrototypeAudioController.audioCapturePermission(authValue: nil) == .unknown)
+        #expect(PrototypeAudioController.audioCapturePermission(authValue: 0) == .denied)
+    }
+
     @Test func testDeniedPermissionFailsBeforeCreatingResources() {
         // Measured on macOS 15.8: Core Audio reports no error when the
         // permission is denied, so the controller has to ask before starting.
