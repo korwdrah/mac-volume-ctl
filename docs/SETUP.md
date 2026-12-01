@@ -65,6 +65,25 @@ scripts/build-app.sh
 open build/AppVolume.app
 ```
 
+## 原型运行准备
+
+原型按 PID 指定目标进程，该进程必须是正在使用 Core Audio 的客户端；Core Audio 对没有音频对象的进程返回 `kAudioObjectUnknown` 而不报错，原型将其报告为“进程没有音频对象”。
+
+生成一段 60 秒 440 Hz 的测试音并后台播放，用 `pgrep` 取得 PID：
+
+```bash
+python3 - <<'EOF'
+import math, struct, wave
+with wave.open("/tmp/av-tone.wav", "w") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
+    w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / 48000))) for i in range(48000 * 60)))
+EOF
+afplay /tmp/av-tone.wav &
+pgrep -x afplay
+```
+
+适配器通过统一日志记录格式和失败阶段，可在 `log stream --predicate 'subsystem == "com.korwdrah.AppVolume"' --level info` 中查看。
+
 ## 系统音频授权
 
 待任务 5 使用实际应用包测量后补充。

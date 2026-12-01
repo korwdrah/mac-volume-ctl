@@ -17,6 +17,8 @@ final class ProcessTapSession {
         case noProcessObjects
         /// The atomic gain state could not be created.
         case gainStateUnavailable
+        /// `stop` released nothing and resources still remain.
+        case cleanupIncomplete
     }
 
     private let backend: any ProcessTapBackend
@@ -24,9 +26,10 @@ final class ProcessTapSession {
     private var tapID: AudioObjectID?
     private var aggregateID: AudioObjectID?
     private var ioProcID: IOProcID?
-    /// True from the moment the device start is attempted until the device
-    /// stops or its aggregate is destroyed.
-    private var deviceMayBeRunning = false
+    /// True while the audio callback may still run: from the moment the
+    /// device start is attempted until the device stops or its I/O proc is
+    /// destroyed. Destroying the device is asynchronous and does not count.
+    private var callbackMayRun = false
 
     /// The atomic gain state shared with the audio callback. It is created
     /// first and stays alive as long as a callback may read it.
@@ -64,7 +67,7 @@ final class ProcessTapSession {
             let ioProc = try backend.createIOProc(deviceID: device, gainState: state)
             ioProcID = ioProc
 
-            deviceMayBeRunning = true
+            callbackMayRun = true
             try backend.startDevice(deviceID: device, ioProcID: ioProc)
             isRunning = true
         } catch {
@@ -95,10 +98,10 @@ final class ProcessTapSession {
     private func releaseResources() -> Error? {
         var firstError: Error?
 
-        if deviceMayBeRunning, let ioProcID, let aggregateID {
+        if callbackMayRun, let ioProcID, let aggregateID {
             do {
                 try backend.stopDevice(deviceID: aggregateID, ioProcID: ioProcID)
-                deviceMayBeRunning = false
+                callbackMayRun = false
             } catch {
                 firstError = error
             }
@@ -108,6 +111,7 @@ final class ProcessTapSession {
             do {
                 try backend.destroyIOProc(deviceID: aggregateID, ioProcID: ioProcID)
                 self.ioProcID = nil
+                callbackMayRun = false
             } catch {
                 firstError = firstError ?? error
             }
@@ -117,9 +121,9 @@ final class ProcessTapSession {
             do {
                 try backend.destroyAggregate(aggregateID)
                 self.aggregateID = nil
-                // The I/O procs of a destroyed device are gone with it.
+                // Nothing is left to destroy the I/O proc on. Its callback
+                // is only known to be gone once the device stop is confirmed.
                 self.ioProcID = nil
-                deviceMayBeRunning = false
             } catch {
                 firstError = firstError ?? error
             }
@@ -134,11 +138,14 @@ final class ProcessTapSession {
             }
         }
 
-        if ioProcID == nil, let state = gainState {
+        if !callbackMayRun, ioProcID == nil, let state = gainState {
             AVGainStateDestroy(state)
             gainState = nil
         }
 
+        if firstError == nil, hasPendingResources {
+            firstError = SessionError.cleanupIncomplete
+        }
         return firstError
     }
 }

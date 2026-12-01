@@ -90,11 +90,61 @@ import Testing
         #expect(outputList.samples(0) == [0.5, 0.5, 0.5, 0.5, 0, 0, 0, 0])
         outputList.assertGuardsIntact()
     }
+
+    @Test func testConvertsPlanarInputToInterleavedOutput() {
+        // A stereo mixdown tap feeding a device stream that carries both
+        // channels in one buffer.
+        let inputList = GuardedBufferList(channelCounts: [1, 1], sampleCounts: [3, 3], fill: 0)
+        inputList.write([1, 0.5, 0.25], to: 0)
+        inputList.write([-1, -0.5, -0.25], to: 1)
+        let outputList = GuardedBufferList(channelCounts: [2], sampleCounts: [6])
+
+        GainProcessor.render(input: inputList.pointer, output: outputList.mutablePointer, gain: 0.5)
+
+        #expect(outputList.samples(0) == halved)
+        outputList.assertGuardsIntact()
+    }
+
+    @Test func testConvertsInterleavedInputToPlanarOutput() {
+        let inputList = GuardedBufferList(channelCounts: [2], sampleCounts: [6], fill: 0)
+        inputList.write(input, to: 0)
+        let outputList = GuardedBufferList(channelCounts: [1, 1], sampleCounts: [3, 3])
+
+        GainProcessor.render(input: inputList.pointer, output: outputList.mutablePointer, gain: 0.5)
+
+        #expect(outputList.samples(0) == [0.5, 0.25, 0.125])
+        #expect(outputList.samples(1) == [-0.5, -0.25, -0.125])
+        outputList.assertGuardsIntact()
+    }
+
+    @Test func testKeepsChannelPositionsWhenPlanarInputChannelIsMissing() {
+        // Only the right channel arrives; it must land on the right output
+        // channel rather than shift into the left one.
+        let inputList = GuardedBufferList(channelCounts: [1, 1], sampleCounts: [2, 2], fill: 0)
+        inputList.list[0].mData = nil
+        inputList.write([-1, -0.5], to: 1)
+        let outputList = GuardedBufferList(channelCounts: [2], sampleCounts: [4])
+
+        GainProcessor.render(input: inputList.pointer, output: outputList.mutablePointer, gain: 0.5)
+
+        #expect(outputList.samples(0) == [0, -0.5, 0, -0.25])
+        outputList.assertGuardsIntact()
+    }
+
+    @Test func testExtraOutputChannelsAreSilent() {
+        let inputList = GuardedBufferList(channelCounts: [1], sampleCounts: [3], fill: 1)
+        let outputList = GuardedBufferList(channelCounts: [2], sampleCounts: [6])
+
+        GainProcessor.render(input: inputList.pointer, output: outputList.mutablePointer, gain: 0.5)
+
+        #expect(outputList.samples(0) == [0.5, 0, 0.5, 0, 0.5, 0])
+        outputList.assertGuardsIntact()
+    }
 }
 
 /// An AudioBufferList whose buffers point into memory bracketed by sentinels,
 /// so writes outside a buffer's `mDataByteSize` are observable.
-private final class GuardedBufferList {
+final class GuardedBufferList {
     private static let guardValue: Float = 99
     private static let guardWidth = 4
 

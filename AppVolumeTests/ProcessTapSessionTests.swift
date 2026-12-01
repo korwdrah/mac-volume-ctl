@@ -157,6 +157,28 @@ private let ioProc = IOProcID(rawValue: 3001)
         #expect(session.gainState == nil)
     }
 
+    @Test func testGainStateRetainedWhileDeviceMayStillRun() throws {
+        let backend = FakeProcessTapBackend()
+        let session = ProcessTapSession(backend: backend)
+        try session.start(processObjects: [process], outputDeviceID: output, gain: 1)
+        // The device neither stops nor gives up its I/O proc, and destroying
+        // it only schedules asynchronous teardown.
+        backend.fail(.stopDevice)
+        backend.fail(.destroyIOProc)
+
+        let firstError = session.stop()
+
+        #expect(firstError is FakeProcessTapBackend.InjectedError)
+        #expect(backend.liveAggregates.isEmpty)
+        #expect(backend.liveTaps.isEmpty)
+        #expect(session.gainState != nil, "the callback may still run")
+        #expect(session.hasPendingResources)
+        #expect(session.stop() as? ProcessTapSession.SessionError == .cleanupIncomplete)
+        #expect(throws: ProcessTapSession.SessionError.cleanupPending) {
+            try session.start(processObjects: [process], outputDeviceID: output, gain: 1)
+        }
+    }
+
     @Test func testGainChangeDoesNotRecreateResources() throws {
         let backend = FakeProcessTapBackend()
         let session = ProcessTapSession(backend: backend)

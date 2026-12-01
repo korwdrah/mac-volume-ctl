@@ -163,12 +163,12 @@ ProcessTapBackend 契约包括下列操作，真实实现和测试实现使用�
 
 **接口** — CoreAudioProcessTapBackend 实现任务 3 的协议。内部 `validateAudioFormats(input: AudioStreamBasicDescription, output: AudioStreamBasicDescription) throws` 仅接受当前管线可正确处理的 Float32 PCM 格式，检查采样率、声道及平面/交错布局是否匹配，其他格式返回明确错误。
 
-- [ ] **Red** — AudioFormatValidationTests 覆盖匹配的平面和交错 Float32、Int16、采样率不匹配、声道不匹配，先断言接受及拒绝行为；unsupported format 必须在开始 I/O 前失败。
-- [ ] **Green** — 实现格式检查，再实现私有 stereo mixdown tap，指定目标音频进程对象，采用 `CATapMutedWhenTapped`，避免在尚未读取时永久静音原始流。
-- [ ] **Green** — 创建包含 tap 和默认输出子设备的私有聚合设备，设置 tap 自动启动及所需时钟同步参数，读取实际输入输出流格式。若实际布局无法直接处理，依据本任务失败用例完成匹配或转换后再继续验收，并同步接口及测试。
-- [ ] **Green** — I/O 回调一次读取原子增益并调用 render。回调路径只访问预分配内存，错误状态在控制流程发布。记录具体 Core Audio API 的 OSStatus 和失败阶段。
-- [ ] **验证** — 运行格式、buffer、资源测试及 build。真实 API 的 Swift 导入签名以当前 SDK 编译结果为准，尤其核实 tap 初始化、设备字典和 I/O 回调生命周期。
-- [ ] **Refactor / 提交** — 清理适配器内部重复错误处理，保持协议边界，提交 `feat(audio): connect core audio tap playback`。
+- [x] **Red** — AudioFormatValidationTests 覆盖匹配的平面和交错 Float32、Int16、采样率不匹配、声道不匹配，先断言接受及拒绝行为；unsupported format 必须在开始 I/O 前失败。
+- [x] **Green** — 实现格式检查，再实现私有 stereo mixdown tap，指定目标音频进程对象，采用 `CATapMutedWhenTapped`，避免在尚未读取时永久静音原始流。
+- [x] **Green** — 创建包含 tap 和默认输出子设备的私有聚合设备，设置 tap 自动启动及所需时钟同步参数，读取实际输入输出流格式。若实际布局无法直接处理，依据本任务失败用例完成匹配或转换后再继续验收，并同步接口及测试。
+- [x] **Green** — I/O 回调一次读取原子增益并调用 render。回调路径只访问预分配内存，错误状态在控制流程发布。记录具体 Core Audio API 的 OSStatus 和失败阶段。
+- [x] **验证** — 运行格式、buffer、资源测试及 build。真实 API 的 Swift 导入签名以当前 SDK 编译结果为准，尤其核实 tap 初始化、设备字典和 I/O 回调生命周期。
+- [x] **Refactor / 提交** — 清理适配器内部重复错误处理，保持协议边界，提交 `feat(audio): connect core audio tap playback`。
 
 ## 任务 5 — 原型控制入口与权限
 
