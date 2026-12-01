@@ -1,6 +1,6 @@
 # AppVolume 模块开发计划与进度
 
-更新日期 2026-11-30 · 需求基线 [PRD.md](PRD.md)
+更新日期 2026-12-01 · 需求基线 [PRD.md](PRD.md)
 
 公开仓库 [korwdrah/mac-volume-ctl](https://github.com/korwdrah/mac-volume-ctl)，开发主分支 `main`，已关联 `origin/main`。
 
@@ -16,7 +16,7 @@
 
 **架构方案** — 使用 Swift 实现原生 macOS 应用，SwiftUI 承载菜单栏面板，AppKit 提供应用身份和图标。Core Audio process taps 负责逐应用音频处理，串行控制流程管理音频资源生命周期，界面通过主线程模型读取控制状态。先运行音频原型，再确认并固化实际音频管线。
 
-**技术栈** — Swift、SwiftUI、AppKit、Core Audio、ServiceManagement、Xcode 应用与测试 target、本地设置存储、DMG 打包工具。
+**技术栈** — Swift、SwiftUI、AppKit、Core Audio、ServiceManagement、SwiftPM 应用与测试 target（Command Line Tools）、Swift Testing、本地设置存储、DMG 打包工具。
 
 ## 全局约束
 
@@ -71,7 +71,7 @@ flowchart TD
 
 | 路径 | 职责 |
 | --- | --- |
-| `AppVolume.xcodeproj/` | macOS 应用及测试 target，arm64、部署版本、资源和构建配置 |
+| `Package.swift` | macOS 应用、C 增益状态与测试 target，arm64、部署版本和构建配置 |
 | `AppVolume/AppVolumeApp.swift` | 应用入口、菜单栏、启动和退出衔接 |
 | `AppVolume/Info.plist` | 应用身份、菜单栏应用配置、音频权限说明 |
 | `AppVolume/Audio/AudioController.swift` | 单应用音频会话集合，增益更新、停止与失败清理 |
@@ -84,9 +84,10 @@ flowchart TD
 | `AppVolume/UI/VolumePanelModel.swift` | 主线程状态，用户意图到音频和设置的协调 |
 | `AppVolume/UI/VolumePanel.swift` | 列表、音量、静音、状态及设置入口 |
 | `AppVolume/Audio/OutputDeviceMonitor.swift` | 系统默认输出、设备可用性及格式变化 |
-| `AppVolume/Resources/Localizable.xcstrings` | 简体中文和英文文案 |
+| `AppVolume/Resources/en.lproj/Localizable.strings`、`AppVolume/Resources/zh-Hans.lproj/Localizable.strings` | 简体中文和英文文案，由 SwiftPM 处理并随应用打包 |
+| `AppVolume/UI/Localization.swift` | 定位应用内的本地化资源 bundle，为界面与错误文案提供一致读取入口 |
 | `AppVolumeTests/` | 增益、状态转换、应用归并及资源失败回归测试 |
-| `scripts/build-app.sh`、`scripts/package-dmg.sh` | 可复现构建与打包 |
+| `scripts/build-app.sh`、`scripts/package-dmg.sh` | 可复现构建与打包，build-app.sh 组装并签名 AppVolume.app |
 | `README.md`、`docs/SETUP.md` | 使用入口、开发、安装、授权及发布步骤 |
 | `docs/acceptance/` | 实际执行后产生的验收记录 |
 
@@ -110,7 +111,7 @@ flowchart TD
 
 **输入** — 指定的音频进程、默认输出设备、0–1 增益。**输出** — 可启动授权的实际应用包及上述音频控制接口。
 
-- [ ] 核实本机 SDK、完整 Xcode 可用性和打包工具，建立 arm64 / macOS 14.2 应用与测试 target，在 SETUP 记录复现命令。
+- [ ] 核实本机 SDK 与 Command Line Tools，建立 arm64 / macOS 14.2 的 SwiftPM 应用与测试 target，在 SETUP 记录复现命令。
 - [ ] 增加 `testGainAtZeroHalfAndUnity`，验证固定样本在 0、0.5、1 增益下的结果，随后实现 GainProcessor。
 - [ ] 通过实际应用包验证系统音频权限，记录允许与拒绝后的实际 API 行为。
 - [ ] 指定一个真实发声进程，建立捕获、原声静音、增益和输出管线，验证单位增益和停止恢复。
@@ -140,7 +141,9 @@ flowchart TD
 - [ ] 增加 `testMissingAndInvalidStoredValuesUseSafeDefaults` 和 `testSettingsSurviveReload`，覆盖字段缺失、非法数值、损坏数据与重新加载。保存失败时保留可操作的内存状态并显示简短状态。
 - [ ] 实现音量和静音转换，增加 `testMuteRestoresFortyPercent`、`testPositiveSliderUnmutes`、`testZeroRemembersPreviousGain`，对照 PRD 的精确行为验证。
 - [ ] 接入菜单栏面板及两个同时播放的真实应用，显示百分比、空状态、不可控制状态和固定排序。
-- [ ] 接入登录启动、简体中文与英文、浅深色外观，并衔接退出入口。
+- [ ] 接入登录启动、简体中文与英文、浅深色外观，并衔接退出入口。`Package.swift` 声明 `defaultLocalization: "en"`，在 AppVolume target 配置 `.process("Resources")`，本地化使用 en.lproj 和 zh-Hans.lproj 中的 Localizable.strings。
+- [ ] 构建脚本用 `swift build --show-bin-path` 定位当前配置的产物，将 AppVolume_AppVolume.bundle 复制到 `build/AppVolume.app/Contents/Resources/`，核实两种语言资源齐全后签名。Localization 从 `Bundle.main` 定位该嵌套 bundle，Foundation 和 SwiftUI 文案显式使用该 bundle。SwiftPM 测试中的资源定位另行注入实际生成的资源 bundle，避免依赖测试进程的 Bundle.main。
+- [ ] 先编写本地化资源加载测试，分别断言英文和简体中文键值符合预期，移除一种语言资源时测试失败，再完成资源复制与读取逻辑。在打包的 .app 中分别验证系统中英文显示，并将包移到构建目录外复测资源加载，记录到 A11。
 - [ ] 执行 A06–A11，包含真实应用和电脑重启、登录启动验证，更新 U1、U2。
 
 ## M4 设备路由与故障恢复
@@ -193,7 +196,7 @@ M4 可先以 VolumeSettings 接口和测试数据开发。用户可见的完整�
 
 ## 执行与验证约定
 
-- 构建命令初始约定为 `xcodebuild -project AppVolume.xcodeproj -scheme AppVolume -configuration Debug -arch arm64 build`，测试使用同一工程和 scheme，指定 `-destination 'platform=macOS,arch=arm64' test`。M1 按实际工程验证并把最终命令写入 SETUP。
+- 构建与测试使用 SwiftPM，`swift build` 构建，`swift test` 测试，`scripts/build-app.sh` 组装并签名 AppVolume.app，测试框架为 Swift Testing。每组使用具名 `@Suite struct`，单组按 `--filter AppVolumeTests.Suite名` 筛选，用 `swift test list` 核对发现结果。通过要求退出码为 0、执行预期测试且数量与该组定义一致并大于 0，零测试匹配视为失败。M1 验证这些命令并把最终命令写入 SETUP。
 - 仅为增益正确性、状态转换、进程归并和资源恢复等具体回归风险增加针对性测试。真实授权、蓝牙、通话和安装体验使用实际应用包验收。
 - 小任务完成后检查 diff 和验证结果，再按项目提交规范形成独立提交。例如 `feat(audio): add process tap playback`，发布相关文档使用 `docs(setup): document local builds`。
 - 每个模块启动时将对应工作项改为进行中，实现完成后改为待验收，满足全部对应要求并附证据后改为已完成。模块内工作项可分别完成和计分。
@@ -258,6 +261,7 @@ M4 可先以 VolumeSettings 接口和测试数据开发。用户可见的完整�
 ## 当前风险与待验证事项
 
 - Core Audio taps API 已查证，完整增益处理链尚未运行验证。
+- 本机无完整 Xcode，开发依赖 Command Line Tools，XCTest 与 Instruments 不可用。手动签名应用的音频授权行为、真实设备上的音频管线尚未实测。
 - 蓝牙设备切换、微信通话模式变化、多进程归并和强制终止恢复尚未验证。
 - macOS 14.2 验收环境尚未准备，最低系统版本兼容性尚未验证。
 - 预览包的 Gatekeeper 提示、手动放行与更新后授权行为尚未验证。
@@ -272,3 +276,5 @@ M4 可先以 VolumeSettings 接口和测试数据开发。用户可见的完整�
 | 2026-11-30 | 将模块开发计划、依赖、接口和步骤统一合并到 PROGRESS.md | 10% |
 | 2026-11-30 | 创建公开仓库并推送 main，提交身份改为 GitHub 用户名与隐私邮箱，P3 开始，A22 待验收 | 10% |
 | 2026-11-30 | 在 specs/plans 增加 M1 TDD 计划，关联 A01–A03，T1 待开始 | 10% |
+| 2026-12-01 | M1 构建基线改为 SwiftPM 与 Command Line Tools，测试框架改为 Swift Testing，不依赖完整 Xcode | 10% |
+| 2026-12-01 | 补齐具名 suite 与测试数量检查、本地化资源打包和读取约定，自签证书授权效果待验证 | 10% |
