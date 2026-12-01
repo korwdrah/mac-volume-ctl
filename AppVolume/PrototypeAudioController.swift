@@ -188,30 +188,35 @@ extension PrototypeAudioController {
         return object
     }
 
+    /// Maps a TCC auth value to the permission it stands for: 0 is denied,
+    /// 1 is undecided and 2 is allowed.
+    nonisolated static func permission(rawValue: UInt64) -> AudioCapturePermission {
+        switch rawValue {
+        case 0: return .denied
+        case 2: return .allowed
+        default: return .unknown
+        }
+    }
+
     /// Asks TCC whether this app may capture system audio.
     ///
     /// Core Audio reports no error when the permission is denied: measured on
     /// macOS 15.8, the I/O proc registers and starts and the tap only
     /// delivers silence. The only way to show a clear state is to ask TCC
-    /// directly, through its private preflight call; when that is missing
-    /// the answer is `.unknown` and the session starts as before.
+    /// directly, through the preflight call its own frameworks use; it is a
+    /// private symbol, so when it is missing the answer is `.unknown` and the
+    /// session starts as before.
     nonisolated static func audioCapturePermission() -> AudioCapturePermission {
-        typealias Preflight = @convention(c) (CFString, UnsafeMutablePointer<UInt32>) -> Int32
+        typealias Preflight = @convention(c) (CFString) -> UInt64
         guard
             let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY),
-            let symbol = dlsym(handle, "TCCAccessPreflight")
+            let symbol = dlsym(handle, "tcc_authorization_preflight")
         else { return .unknown }
-        let preflight = unsafeBitCast(symbol, to: Preflight.self)
 
-        var value: UInt32 = 0
-        let status = preflight("kTCCServiceAudioCapture" as CFString, &value)
+        let raw = unsafeBitCast(symbol, to: Preflight.self)("kTCCServiceAudioCapture" as CFString)
         Logger(subsystem: "com.korwdrah.AppVolume", category: "permission")
-            .notice("audio capture preflight status \(status), value \(value, privacy: .public)")
-        switch value {
-        case 0: return .denied
-        case 2: return .allowed
-        default: return .unknown
-        }
+            .notice("audio capture preflight auth value \(raw, privacy: .public)")
+        return permission(rawValue: raw)
     }
 
     /// The system's current default output device.

@@ -23,6 +23,17 @@ import Testing
         return (controller, backend)
     }
 
+    @Test(arguments: [
+        (UInt64(0), PrototypeAudioController.AudioCapturePermission.denied),
+        (UInt64(1), .unknown),
+        (UInt64(2), .allowed),
+        (UInt64(3), .unknown),
+        (UInt64(99), .unknown),
+    ])
+    func testMapsTCCAuthValueToPermission(raw: UInt64, expected: PrototypeAudioController.AudioCapturePermission) {
+        #expect(PrototypeAudioController.permission(rawValue: raw) == expected)
+    }
+
     @Test func testDeniedPermissionFailsBeforeCreatingResources() {
         // Measured on macOS 15.8: Core Audio reports no error when the
         // permission is denied, so the controller has to ask before starting.
