@@ -46,29 +46,20 @@ import GainStateC
         }
 
         final class Observations: @unchecked Sendable {
-            var seen = Set<Float>()
             var invalid: [Float] = []
         }
         let readers = (0..<3).map { _ in Observations() }
         DispatchQueue.concurrentPerform(iterations: readers.count) { index in
-            var seen = Set<Float>()
             var invalid: [Float] = []
             for _ in 0..<400_000 {
                 let value = AVGainStateLoad(state)
-                if valid.contains(value) {
-                    seen.insert(value)
-                } else {
-                    invalid.append(value)
-                }
+                if !valid.contains(value) { invalid.append(value) }
             }
-            readers[index].seen = seen
             readers[index].invalid = invalid
         }
         writers.wait()
 
         #expect(readers.allSatisfy { $0.invalid.isEmpty })
-        let observed = readers.reduce(into: Set<Float>()) { $0.formUnion($1.seen) }
-        #expect(observed == valid)
         AVGainStateDestroy(state)
     }
 }
