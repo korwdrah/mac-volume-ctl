@@ -71,11 +71,13 @@ final class CoreAudioProcessTapBackend: ProcessTapBackend {
 
         var tapID = AudioObjectID(kAudioObjectUnknown)
         try check(AudioHardwareCreateProcessTap(description, &tapID), stage: .createTap)
+        Self.logger.notice("created tap \(tapID) for processes \(processObjects)")
         return tapID
     }
 
     func destroyTap(_ id: AudioObjectID) throws {
         try check(AudioHardwareDestroyProcessTap(id), stage: .destroyTap)
+        Self.logger.notice("destroyed tap \(id)")
     }
 
     // MARK: Aggregate device
@@ -87,6 +89,7 @@ final class CoreAudioProcessTapBackend: ProcessTapBackend {
 
         var deviceID = AudioObjectID(kAudioObjectUnknown)
         try check(AudioHardwareCreateAggregateDevice(description, &deviceID), stage: .createAggregate)
+        Self.logger.notice("created aggregate \(deviceID) from tap \(tapID) on output \(outputDeviceID)")
         return deviceID
     }
 
@@ -109,6 +112,7 @@ final class CoreAudioProcessTapBackend: ProcessTapBackend {
 
     func destroyAggregate(_ id: AudioObjectID) throws {
         try check(AudioHardwareDestroyAggregateDevice(id), stage: .destroyAggregate)
+        Self.logger.notice("destroyed aggregate \(id)")
     }
 
     // MARK: Format
@@ -146,8 +150,8 @@ final class CoreAudioProcessTapBackend: ProcessTapBackend {
         let tap = try formatProperty(kAudioTapPropertyFormat, of: tapID)
         let input = try streamFormat(of: deviceID, scope: kAudioObjectPropertyScopeInput)
         let output = try streamFormat(of: deviceID, scope: kAudioObjectPropertyScopeOutput)
-        Self.logger.info("tap \(tapID) format \(Self.describe(tap), privacy: .public)")
-        Self.logger.info("aggregate \(deviceID) input \(Self.describe(input), privacy: .public), output \(Self.describe(output), privacy: .public)")
+        Self.logger.notice("tap \(tapID) format \(Self.describe(tap), privacy: .public)")
+        Self.logger.notice("aggregate \(deviceID) input \(Self.describe(input), privacy: .public), output \(Self.describe(output), privacy: .public)")
         try Self.validateAudioFormats(input: input, output: output)
     }
 
@@ -164,7 +168,9 @@ final class CoreAudioProcessTapBackend: ProcessTapBackend {
         guard status == noErr, let ioProcID else {
             throw CoreAudioError(stage: .createIOProc, status: status == noErr ? kAudioHardwareUnspecifiedError : status)
         }
-        return IOProcID(ioProcID)
+        let identifier = IOProcID(ioProcID)
+        Self.logger.notice("registered I/O proc \(identifier.rawValue) on device \(deviceID)")
+        return identifier
     }
 
     /// The C callback Core Audio invokes on its I/O thread. It touches only
@@ -182,14 +188,17 @@ final class CoreAudioProcessTapBackend: ProcessTapBackend {
 
     func destroyIOProc(deviceID: AudioObjectID, ioProcID: IOProcID) throws {
         try check(AudioDeviceDestroyIOProcID(deviceID, ioProcID.audioDeviceIOProcID), stage: .destroyIOProc)
+        Self.logger.notice("destroyed I/O proc \(ioProcID.rawValue)")
     }
 
     func startDevice(deviceID: AudioObjectID, ioProcID: IOProcID) throws {
         try check(AudioDeviceStart(deviceID, ioProcID.audioDeviceIOProcID), stage: .startDevice)
+        Self.logger.notice("started device \(deviceID)")
     }
 
     func stopDevice(deviceID: AudioObjectID, ioProcID: IOProcID) throws {
         try check(AudioDeviceStop(deviceID, ioProcID.audioDeviceIOProcID), stage: .stopDevice)
+        Self.logger.notice("stopped device \(deviceID)")
     }
 
     // MARK: Helpers

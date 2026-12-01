@@ -22,6 +22,8 @@
 	<string>14.2</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>AppVolume 在本机内存中调整各应用的播放音量，需要系统音频录制权限来处理你指定应用的声音。</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 </dict>

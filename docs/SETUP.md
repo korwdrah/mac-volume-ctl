@@ -82,8 +82,24 @@ afplay /tmp/av-tone.wav &
 pgrep -x afplay
 ```
 
-适配器通过统一日志记录格式和失败阶段，可在 `log stream --predicate 'subsystem == "com.korwdrah.AppVolume"' --level info` 中查看。
+脚本化验证入口：`open build/AppVolume.app --args --pid <PID> --gain <0–1> --stop-after <秒>`，启动即开始、到期自动停止。适配器通过统一日志记录格式、资源和失败阶段，查看方式见下方“系统音频授权”。
 
 ## 系统音频授权
 
-待任务 5 使用实际应用包测量后补充。
+以下为 2026-12-01 在 macOS 15.8 上使用 ad-hoc 签名应用包实测的行为。
+
+- 权限闸门位于注册 I/O 回调（`AudioDeviceCreateIOProcID`）：创建 tap 和聚合设备不需要授权；注册回调时系统弹出“屏幕与系统音频录制”授权请求，调用线程阻塞到用户作出选择。
+- 选择“允许”后授权记录在 TCC（服务 `kTCCServiceAudioCapture`，bundle `com.korwdrah.AppVolume`），管线随即启动。
+- 选择“拒绝”后 Core Audio **不返回错误**：回调照常注册、设备照常启动，tap 只给出静音，原应用声音不受影响。应用通过 TCC 预检识别该状态，显示提示并提供“打开系统设置…”入口，不再创建资源。
+- 重新授权：在 系统设置 › 隐私与安全性 › 屏幕与系统音频录制 中打开 AppVolume 后重新开始；或执行 `tccutil reset AudioCapture com.korwdrah.AppVolume` 后重新启动应用并允许。
+- 每次重新构建后的 ad-hoc 签名都会被视为新应用，已有授权不再生效，系统重新弹窗。本地自签证书能否保留授权**尚未验证**。
+
+查看授权与管线日志（`notice` 级默认落盘）：
+
+```bash
+/usr/bin/log show --last 10m --predicate 'subsystem == "com.korwdrah.AppVolume"'
+sqlite3 -readonly ~/Library/Application\ Support/com.apple.TCC/TCC.db \
+  "select service, auth_value, datetime(last_modified,'unixepoch','localtime') from access where client='com.korwdrah.AppVolume'"
+```
+
+`auth_value` 为 0 表示拒绝，2 表示允许。注意 zsh 的 `log` 是内建命令，需写全路径 `/usr/bin/log`。

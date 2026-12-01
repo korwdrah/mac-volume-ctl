@@ -176,12 +176,12 @@ ProcessTapBackend 契约包括下列操作，真实实现和测试实现使用�
 
 **接口** — `@MainActor PrototypeAudioController` 暴露 `start(pid: pid_t) throws`、`setGain(_ gain: Float)`、`stop()`，以及只读 `state` 和 `errorMessage`。状态为 idle、starting、running、failed。初始化接口为 `init(session: ProcessTapSession, resolveProcess: @escaping (pid_t) throws -> AudioObjectID, defaultOutput: @escaping () throws -> AudioObjectID)`，测试注入闭包，生产闭包调用 Core Audio 属性查询。
 
-- [ ] **Red** — 控制器测试断言 PID 无效或进程消失时不启动会话，默认输出不存在时报告错误；授权/启动错误返回 failed，并调用会话清理。成功后 stop 回到 idle，更新增益使用已有会话。
-- [ ] **Green** — 用 `kAudioHardwarePropertyTranslatePIDToProcessObject` 将指定 PID 转换为 AudioObjectID，查询当前默认输出，连接任务 3 的会话，显示可理解的错误和 OSStatus 诊断。
-- [ ] **Green** — 建立最小验证面板，提供 PID 输入、开始、停止、0–100% 增益和运行状态。App 的正常退出衔接 stop，单元测试不执行应用入口，不会自动捕获音频。
-- [ ] **Green** — Info.plist 添加 `NSAudioCaptureUsageDescription`，说明在本机调整应用声音的用途。界面提示用户根据系统实际权限页面重新授权，SETUP 记录经过实测的步骤。
-- [ ] **验证** — 运行 PrototypeAudioControllerTests 和全部测试，再执行 `scripts/build-app.sh` 并启动实际 `.app`，分别验证首次允许、拒绝和重新授权。真实授权结果单独写入验收记录。若重新构建后系统重复弹出授权，先记录签名身份、应用路径和重建前后的表现，再评估本地自签证书方案。自签证书对授权保留的效果标为待验证，验证有效后再将步骤写入 SETUP。
-- [ ] **Refactor / 提交** — 统一状态与失败消息，提交 `feat(audio): add permission aware prototype`。
+- [x] **Red** — 控制器测试断言 PID 无效或进程消失时不启动会话，默认输出不存在时报告错误；授权/启动错误返回 failed，并调用会话清理。成功后 stop 回到 idle，更新增益使用已有会话。
+- [x] **Green** — 用 `kAudioHardwarePropertyTranslatePIDToProcessObject` 将指定 PID 转换为 AudioObjectID，查询当前默认输出，连接任务 3 的会话，显示可理解的错误和 OSStatus 诊断。
+- [x] **Green** — 建立最小验证面板，提供 PID 输入、开始、停止、0–100% 增益和运行状态。App 的正常退出衔接 stop，单元测试不执行应用入口，不会自动捕获音频。
+- [x] **Green** — Info.plist 添加 `NSAudioCaptureUsageDescription`，说明在本机调整应用声音的用途。界面提示用户根据系统实际权限页面重新授权，SETUP 记录经过实测的步骤。
+- [x] **验证** — 运行 PrototypeAudioControllerTests 和全部测试，再执行 `scripts/build-app.sh` 并启动实际 `.app`，分别验证首次允许、拒绝和重新授权。真实授权结果单独写入验收记录。若重新构建后系统重复弹出授权，先记录签名身份、应用路径和重建前后的表现，再评估本地自签证书方案。自签证书对授权保留的效果标为待验证，验证有效后再将步骤写入 SETUP。
+- [x] **Refactor / 提交** — 统一状态与失败消息，提交 `feat(audio): add permission aware prototype`。
 
 ## 任务 6 — 真实音频验收与 M1 完成
 

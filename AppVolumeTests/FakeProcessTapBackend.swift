@@ -41,12 +41,14 @@ final class FakeProcessTapBackend: ProcessTapBackend {
     var onEvent: ((Event) -> Void)?
 
     private var remainingFailures: [Step: Int] = [:]
+    private var failureErrors: [Step: Error] = [:]
     private var nextTap: AudioObjectID = 1001
     private var nextAggregate: AudioObjectID = 2001
     private var nextIOProc: UInt = 3001
 
-    func fail(_ step: Step, times: Int = 1) {
+    func fail(_ step: Step, times: Int = 1, error: Error? = nil) {
         remainingFailures[step, default: 0] += times
+        if let error { failureErrors[step] = error }
     }
 
     var isFullyReleased: Bool {
@@ -132,7 +134,7 @@ final class FakeProcessTapBackend: ProcessTapBackend {
     private func throwIfFailing(_ step: Step) throws {
         guard let count = remainingFailures[step], count > 0 else { return }
         remainingFailures[step] = count - 1
-        throw InjectedError(step: step, status: fourCharCode("fake"))
+        throw failureErrors[step] ?? InjectedError(step: step, status: fourCharCode("fake"))
     }
 
     private func require(_ condition: Bool, _ step: Step) throws {
