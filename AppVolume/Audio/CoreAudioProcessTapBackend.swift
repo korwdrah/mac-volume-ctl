@@ -226,9 +226,22 @@ final class CoreAudioProcessTapBackend: ProcessTapBackend {
         guard status == noErr else { throw CoreAudioError(stage: .readProperty, status: status) }
     }
 
+    /// Reads a Core Foundation object that the API returns with a +1 retain
+    /// ("the caller is responsible for releasing") and consumes that retain.
+    static func readRetainedObject<T: AnyObject>(_ read: (UnsafeMutablePointer<Unmanaged<T>?>) -> OSStatus) throws -> T {
+        var value: Unmanaged<T>?
+        let status = read(&value)
+        guard status == noErr else { throw CoreAudioError(stage: .readProperty, status: status) }
+        guard let value else { throw CoreAudioError(stage: .readProperty, status: kAudioHardwareUnspecifiedError) }
+        return value.takeRetainedValue()
+    }
+
     private func stringProperty(_ selector: AudioObjectPropertySelector, of objectID: AudioObjectID) throws -> String {
-        var value: CFString = "" as CFString
-        try readProperty(selector, of: objectID, into: &value)
+        var address = propertyAddress(selector)
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        let value: CFString = try Self.readRetainedObject { buffer in
+            AudioObjectGetPropertyData(objectID, &address, 0, nil, &size, buffer)
+        }
         return value as String
     }
 

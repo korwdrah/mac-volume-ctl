@@ -58,6 +58,36 @@ func unusedIOProc(
         outputList.assertGuardsIntact()
     }
 
+    @Test func testReadRetainedObjectConsumesTheCreateReference() throws {
+        final class Object: NSObject {}
+        var object: Object? = Object()
+        weak var weakObject = object
+
+        // Core Audio hands the object back with a +1 retain the caller must release.
+        var returned: Object? = try CoreAudioProcessTapBackend.readRetainedObject { pointer in
+            pointer.pointee = Unmanaged.passRetained(object!)
+            return noErr
+        }
+
+        #expect(returned === object)
+        object = nil
+        #expect(weakObject != nil, "the returned reference keeps the object alive")
+        returned = nil
+        #expect(weakObject == nil, "the +1 retain must be consumed, not leaked")
+    }
+
+    @Test func testReadRetainedObjectThrowsWhenNothingIsReturned() {
+        #expect(throws: (any Error).self) {
+            let _: NSObject = try CoreAudioProcessTapBackend.readRetainedObject { _ in noErr }
+        }
+    }
+
+    @Test func testReadRetainedObjectThrowsTheStatus() {
+        #expect(throws: CoreAudioError(stage: .readProperty, status: fourCharCode("perm"))) {
+            let _: NSObject = try CoreAudioProcessTapBackend.readRetainedObject { _ in fourCharCode("perm") }
+        }
+    }
+
     @Test func testIOProcIDRoundTrips() {
         // A C function pointer is a thin address; the Swift function value is not.
         let proc: AudioDeviceIOProc = unusedIOProc
@@ -69,4 +99,8 @@ func unusedIOProc(
         #expect(unsafeBitCast(id.audioDeviceIOProcID, to: UInt.self) == address)
         #expect(id != IOProcID(rawValue: 0))
     }
+}
+
+private func fourCharCode(_ code: String) -> OSStatus {
+    code.utf8.reduce(0) { $0 << 8 | OSStatus($1) }
 }
