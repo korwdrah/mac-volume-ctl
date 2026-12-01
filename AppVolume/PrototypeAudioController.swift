@@ -40,6 +40,12 @@ final class PrototypeAudioController: ObservableObject {
 
     private let audioCapturePermission: () -> AudioCapturePermission
 
+    /// Whether the session still holds resources a repeated `stop` can
+    /// release.
+    var hasPendingResources: Bool {
+        session.hasPendingResources
+    }
+
     /// True when the last failure means the user has to review the system
     /// audio capture permission.
     var permissionSettingsNeeded: Bool {
@@ -70,6 +76,7 @@ final class PrototypeAudioController: ObservableObject {
     func start(pid: pid_t) throws {
         guard state != .running, state != .starting else { return }
         state = .starting
+        lastError = nil
         errorMessage = nil
         do {
             guard pid > 0 else { throw ControllerError.invalidPID(pid) }
@@ -142,7 +149,7 @@ final class PrototypeAudioController: ObservableObject {
             case .cleanupPending: return "上次的资源尚未释放，请先停止"
             case .noProcessObjects: return "没有可处理的进程"
             case .gainStateUnavailable: return "无法创建增益状态"
-            case .cleanupIncomplete: return "部分资源未能释放，请再次停止"
+            case .cleanupIncomplete: return "部分资源未能确认释放，请重启 AppVolume 后再试"
             }
         default:
             return "未知错误：\(error)"

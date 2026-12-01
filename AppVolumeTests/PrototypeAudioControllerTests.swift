@@ -147,6 +147,60 @@ import Testing
         #expect(backend.isFullyReleased)
     }
 
+    @Test func testSuccessfulStartAfterFailureClearsLastError() throws {
+        var permission = PrototypeAudioController.AudioCapturePermission.denied
+        let (controller, _) = makeController(permission: { permission })
+        #expect(throws: (any Error).self) {
+            try controller.start(pid: tonePID)
+        }
+        #expect(controller.permissionSettingsNeeded)
+
+        // The user grants the permission in System Settings and starts again.
+        permission = .allowed
+        try controller.start(pid: tonePID)
+
+        #expect(controller.state == .running)
+        #expect(controller.errorMessage == nil)
+        #expect(controller.lastError == nil)
+        #expect(!controller.permissionSettingsNeeded)
+    }
+
+    @Test func testExposesPendingResourcesAfterFailedCleanup() throws {
+        let (controller, backend) = makeController()
+        try controller.start(pid: tonePID)
+        backend.fail(.destroyTap)
+
+        controller.stop()
+
+        #expect(controller.state == .failed)
+        // The panel keeps Stop enabled so the user can do what the message asks.
+        #expect(controller.hasPendingResources)
+
+        controller.stop()
+
+        #expect(controller.state == .idle)
+        #expect(!controller.hasPendingResources)
+    }
+
+    @Test func testCleanupIncompleteTellsTheUserToRestart() throws {
+        let (controller, backend) = makeController()
+        try controller.start(pid: tonePID)
+        // Neither the device stop nor the I/O proc destruction succeeds, so
+        // retrying can never release the retained gain state.
+        backend.fail(.stopDevice)
+        backend.fail(.destroyIOProc)
+
+        controller.stop()
+        #expect(controller.state == .failed)
+
+        // The retry reports what the user actually has to do.
+        controller.stop()
+
+        #expect(controller.state == .failed)
+        #expect(controller.errorMessage?.contains("重启") == true)
+        #expect(controller.errorMessage?.contains("再次停止") == false)
+    }
+
     @Test func testStopReturnsToIdle() throws {
         let (controller, backend) = makeController()
         try controller.start(pid: tonePID)

@@ -28,8 +28,9 @@ struct PrototypePanel: View {
             HStack {
                 Button("开始", action: start)
                     .disabled(parsedPID == nil || controller.state == .running || controller.state == .starting)
+                // Stays enabled while resources are pending so the user can retry a failed cleanup.
                 Button("停止") { controller.stop() }
-                    .disabled(controller.state != .running)
+                    .disabled(controller.state != .running && !controller.hasPendingResources)
                 Spacer()
                 Text(stateText)
                     .foregroundStyle(controller.state == .failed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
