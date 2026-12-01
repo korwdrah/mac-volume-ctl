@@ -2,7 +2,7 @@
 
 本文件维护技术方案、模块职责、文件布局和接口约定。产品需求见 [PRD.md](PRD.md)，开发阶段依赖、进度及验收见 [PROGRESS.md](PROGRESS.md)，详细 TDD 计划放在 `specs/plans/`。
 
-当前架构为实施基线，应用源码和 SwiftPM 包待建立。音频管线通过 M1 的真实设备验证后固化，实施中的接口调整同步更新本文件和对应计划。
+M1 已于 2026-12-01 完成并经真实设备验证（见 [M1 验收记录](docs/acceptance/m1-audio-prototype.md)），其接口与实测事实见下文“M1 已验证的接口与实测事实”；其余模块仍为实施基线，实施中的接口调整同步更新本文件和对应计划。
 
 ## 开发方案
 
@@ -30,7 +30,7 @@ M1 先使用指定 PID 验证单会话，PrototypeAudioController 与正式 Audi
 
 ## 文件与接口安排
 
-以下为拟创建结构，实施时依据 M1 的实际验证调整，并同步本文件。
+以下为结构安排，M1 范围内已按实际实现更新，其余为拟创建结构，实施时依据实际验证调整并同步本文件。
 
 | 路径 | 职责 |
 | --- | --- |
@@ -39,6 +39,11 @@ M1 先使用指定 PID 验证单会话，PrototypeAudioController 与正式 Audi
 | `AppVolume/Info.plist` | 应用身份、菜单栏应用配置、音频权限说明 |
 | `AppVolume/Audio/AudioController.swift` | 单应用音频会话集合，增益更新、停止与失败清理 |
 | `AppVolume/Audio/ProcessTapSession.swift` | 单组进程的 tap、聚合设备、音频输入输出资源 |
+| `AppVolume/Audio/ProcessTapBackend.swift` | 会话依赖的 Core Audio 资源操作协议与 `IOProcID`，真实实现与测试实现共用 |
+| `AppVolume/Audio/CoreAudioProcessTapBackend.swift` | 私有 stereo mixdown tap、私有聚合设备、格式校验、C 回调注册与启停的真实适配，失败时报告阶段与 OSStatus |
+| `AppVolume/Audio/GainState.h`、`GainState.c` | C target `GainStateC`：C11 lock-free 原子 Float32 增益，控制线程写入、回调读取 |
+| `AppVolume/PrototypeAudioController.swift` | M1 指定 PID 的控制器：PID 转换、权限预检、默认输出、状态与错误消息 |
+| `AppVolume/Prototype/PrototypePanel.swift`、`VerificationOptions.swift` | M1 验证面板与脚本化验证的启动参数 |
 | `AppVolume/Audio/GainProcessor.swift` | 0–1 增益及静音处理 |
 | `AppVolume/Applications/ApplicationRegistry.swift` | 音频进程发现、可见应用归并、应用退出处理 |
 | `AppVolume/Applications/AudioApplication.swift` | 应用稳定身份、显示信息及当前音频进程集合 |
@@ -65,6 +70,15 @@ M1 先使用指定 PID 验证单会话，PrototypeAudioController 与正式 Audi
 - `ControlStatus` 为 `starting`、`active`、`unavailable`、`stopped`，`AudioController` 通过 `onStatusChange: ((ApplicationID, ControlStatus) -> Void)?` 发布变化，UI 在主线程消费。
 - `OutputDeviceMonitor.start(onChange: @escaping () -> Void) throws` 注册设备变化，`stop()` 撤销监听。变化触发后由音频控制器串行读取最新设备并重建会话。
 - `VolumePanelModel.setVolume(_: Double, for: ApplicationID)`、`toggleMute(for: ApplicationID)` 统一更新设置及有效增益，避免 UI 直接操作音频资源。
+
+### M1 已验证的接口与实测事实
+
+- `ProcessTapSession` 是 `final class`，由控制线程串行调用。`start(processObjects:outputDeviceID:gain:) throws` 按 tap → 聚合设备 → 格式校验 → 回调 → 启动的顺序创建，任一步失败即逆序回滚；`stop() -> Error?` 幂等，清理顺序为停止设备 → 注销回调 → 销毁聚合设备 → 销毁 tap，失败后保留可重试状态。gain state 仅在设备确认停止或回调注销后释放，异步的设备销毁不作为依据。
+- `ProcessTapBackend` 协议定义 9 个资源操作；`IOProcID` 是对 Core Audio 回调令牌的 `Hashable` 包装，因为 SDK 把该令牌声明为函数指针类型。
+- `GainProcessor.render` 按声道顺序配对输入与输出，平面与交错布局可任意组合；`validateAudioFormats` 只接受 Float32 packed、采样率与声道数相同的格式。
+- 权限闸门在注册 I/O 回调（`AudioDeviceCreateIOProcID`），该调用阻塞到用户作出选择；拒绝授权时 Core Audio 不报错，tap 只给出静音，原声不受影响。控制器在启动前用 `tcc_authorization_preflight`（私有符号，缺失时视为未决定）预检，被拒时提示到系统设置。
+- tap 使用 `CATapMutedWhenTapped`、私有、非独占的 stereo mixdown；聚合设备不设 `tapautostart`，它会使 `AudioDeviceStart` 阻塞到目标进程出声。实测 tap 与默认输出的格式均为交错立体声 Float32，采样率跟随输出设备。
+- ad-hoc 签名的系统授权绑定 cdhash，重新构建后需要重新授权。
 
 ## 音频处理要求
 
