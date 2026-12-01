@@ -50,6 +50,12 @@ swift test --filter AppVolumeTests.GainProcessorTests
 
 通过须同时满足：退出码为 0，输出包含预期的 suite 和测试名称，实际执行数量与该组定义数量一致且大于 0。`No matching test cases were run` 或 `0 tests passed` 均视为验证失败。新增测试后先用 `swift test list` 核对发现结果。
 
+增益状态的并发测试额外用 Thread Sanitizer 复核，输出中不得出现 `WARNING: ThreadSanitizer`：
+
+```bash
+swift test --sanitize thread --filter AppVolumeTests.GainStateTests
+```
+
 ## 启动
 
 先执行构建脚本，再打开稳定路径上的应用包：

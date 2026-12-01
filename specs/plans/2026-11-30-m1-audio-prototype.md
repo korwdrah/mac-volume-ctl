@@ -121,11 +121,11 @@ import Testing
 
 **接口** — C 声明 `AVGainState *AVGainStateCreate(float gain)`、`void AVGainStateStore(AVGainState *, float gain)`、`float AVGainStateLoad(const AVGainState *)`、`void AVGainStateDestroy(AVGainState *)`，创建失败可返回空指针。Swift 增加 `GainProcessor.render(input: UnsafePointer<AudioBufferList>, output: UnsafeMutablePointer<AudioBufferList>, gain: Float)`。
 
-- [ ] **Red** — GainStateTests 先断言创建后为 1，写入 0.5 后读取为 0.5，非法值遵循任务 1 的约定。并发测试 `testConcurrentUpdatesReadFiniteUnitGain` 在独立队列写入 0、0.5、1，读取值始终在集合内，结束并同步所有读取后销毁状态。
-- [ ] **Green** — 使用 C11 lock-free 原子变量保存 Float32 位表示，创建时验证原子操作为 lock-free，不满足时返回初始化错误。音频块内读取一次增益，创建与销毁发生在控制线程。`Package.swift` 增加 C target `GainStateC`，显式列出 `GainState.c` 并以所在目录为公开头文件路径；可执行 target 排除两个 C 文件，Swift 侧通过 `import GainStateC` 调用。
-- [ ] **Red** — AudioBufferRenderingTests 覆盖交错立体声、双 buffer 平面立体声、空输入、空数据指针、不同 buffer 数量以及输出容量大于输入。断言各声道分别乘以 0.5，未填充的输出范围为零，前后哨兵值保持原值。
-- [ ] **Green** — 实现 render，先清零有效输出内存，在已验证为匹配 Float32 布局的范围内处理样本，按实际字节容量约束访问。
-- [ ] **Refactor / 验证 / 提交** — 运行 GainStateTests、AudioBufferRenderingTests、GainProcessorTests，使用 `swift test --sanitize thread --filter AppVolumeTests.GainStateTests` 复核增益并发测试，全部通过后提交 `feat(audio): render buffers with atomic gain`。真实音频性能验收使用常规 Debug 构建。
+- [x] **Red** — GainStateTests 先断言创建后为 1，写入 0.5 后读取为 0.5，非法值遵循任务 1 的约定。并发测试 `testConcurrentUpdatesReadFiniteUnitGain` 在独立队列写入 0、0.5、1，读取值始终在集合内，结束并同步所有读取后销毁状态。
+- [x] **Green** — 使用 C11 lock-free 原子变量保存 Float32 位表示，创建时验证原子操作为 lock-free，不满足时返回初始化错误。音频块内读取一次增益，创建与销毁发生在控制线程。`Package.swift` 增加 C target `GainStateC`，显式列出 `GainState.c` 并以所在目录为公开头文件路径；可执行 target 排除两个 C 文件，Swift 侧通过 `import GainStateC` 调用。
+- [x] **Red** — AudioBufferRenderingTests 覆盖交错立体声、双 buffer 平面立体声、空输入、空数据指针、不同 buffer 数量以及输出容量大于输入。断言各声道分别乘以 0.5，未填充的输出范围为零，前后哨兵值保持原值。
+- [x] **Green** — 实现 render，先清零有效输出内存，在已验证为匹配 Float32 布局的范围内处理样本，按实际字节容量约束访问。
+- [x] **Refactor / 验证 / 提交** — 运行 GainStateTests、AudioBufferRenderingTests、GainProcessorTests，使用 `swift test --sanitize thread --filter AppVolumeTests.GainStateTests` 复核增益并发测试，全部通过后提交 `feat(audio): render buffers with atomic gain`。真实音频性能验收使用常规 Debug 构建。
 
 ## 任务 3 — 资源生命周期及失败回滚
 

@@ -10,12 +10,19 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "AppVolume",
+            dependencies: ["GainStateC"],
             path: "AppVolume",
-            exclude: ["Info.plist"]
+            exclude: ["Info.plist", "Audio/GainState.c", "Audio/GainState.h"]
+        ),
+        .target(
+            name: "GainStateC",
+            path: "AppVolume/Audio",
+            sources: ["GainState.c"],
+            publicHeadersPath: "."
         ),
         .testTarget(
             name: "AppVolumeTests",
-            dependencies: ["AppVolume"],
+            dependencies: ["AppVolume", "GainStateC"],
             path: "AppVolumeTests"
         ),
     ],
