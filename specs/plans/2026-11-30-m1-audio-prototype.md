@@ -141,7 +141,7 @@ ProcessTapBackend 契约包括下列操作，真实实现和测试实现使用�
 - `createIOProc(deviceID: AudioObjectID, gainState: OpaquePointer) throws -> AudioDeviceIOProcID`、`destroyIOProc(deviceID: AudioObjectID, ioProcID: AudioDeviceIOProcID) throws`。
 - `startDevice(deviceID: AudioObjectID, ioProcID: AudioDeviceIOProcID) throws`、`stopDevice(deviceID: AudioObjectID, ioProcID: AudioDeviceIOProcID) throws`。
 
-- [ ] **Red** — 编写下表中的参数化用例，FakeProcessTapBackend 为每次调用记事件，可在指定步骤抛出 OSStatus 错误，先验证空实现不满足要求。
+- [x] **Red** — 编写下表中的参数化用例，FakeProcessTapBackend 为每次调用记事件，可在指定步骤抛出 OSStatus 错误，先验证空实现不满足要求。
 
 | 测试 | 精确断言 |
 | --- | --- |
@@ -153,9 +153,9 @@ ProcessTapBackend 契约包括下列操作，真实实现和测试实现使用�
 | `testCleanupContinuesAfterFailure` | 停止或销毁操作失败后继续尝试其余可安全释放资源，并保留错误；仍有回调引用的 gain state 保留至安全释放 |
 | `testGainChangeDoesNotRecreateResources` | 增益从 1 改为 0.5 后，资源创建和销毁调用计数保持原值 |
 
-- [ ] **Green** — 记录每项已创建资源，串行 start/setGain/stop，初始化失败立即回滚。清理顺序为 stopDevice、destroyIOProc、destroyAggregate、destroyTap，确认回调已结束后释放 gain state。清理失败保留可重试状态并报告错误。
-- [ ] **验证** — 执行 ProcessTapSessionTests 及已有增益测试，确认每个注入点的资源计数与期望事件匹配。stop 返回前保证成功清理路径的回调不再访问增益状态。
-- [ ] **Refactor / 提交** — 合并重复清理路径，重跑上述测试，提交 `feat(audio): roll back partial tap sessions`。
+- [x] **Green** — 记录每项已创建资源，串行 start/setGain/stop，初始化失败立即回滚。清理顺序为 stopDevice、destroyIOProc、destroyAggregate、destroyTap，确认回调已结束后释放 gain state。清理失败保留可重试状态并报告错误。
+- [x] **验证** — 执行 ProcessTapSessionTests 及已有增益测试，确认每个注入点的资源计数与期望事件匹配。stop 返回前保证成功清理路径的回调不再访问增益状态。
+- [x] **Refactor / 提交** — 合并重复清理路径，重跑上述测试，提交 `feat(audio): roll back partial tap sessions`。
 
 ## 任务 4 — Core Audio 真实适配与回调
 
