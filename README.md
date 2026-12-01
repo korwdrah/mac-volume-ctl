@@ -18,7 +18,7 @@ AppVolume 是一个轻量的 macOS 菜单栏音量工具，目标是让每个应
 
 ## 当前能力
 
-项目处于 **M1 音频原型阶段**，源码位于 `feat/m1-audio-prototype` 分支。
+项目处于 **M1 音频原型阶段**，源码位于 `main` 分支。
 
 | 能力 | 当前状态 |
 | --- | --- |
@@ -38,7 +38,7 @@ AppVolume 是一个轻量的 macOS 菜单栏音量工具，目标是让每个应
 ### 1. 获取源码
 
 ```bash
-git clone --branch feat/m1-audio-prototype https://github.com/korwdrah/mac-volume-ctl.git
+git clone https://github.com/korwdrah/mac-volume-ctl.git
 cd mac-volume-ctl
 ```
 
