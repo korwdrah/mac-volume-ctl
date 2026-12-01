@@ -140,6 +140,34 @@ import Testing
         #expect(outputList.samples(0) == [0.5, 0, 0.5, 0, 0.5, 0])
         outputList.assertGuardsIntact()
     }
+
+    @Test func testPartialSampleBytesAreIgnored() {
+        // 10 input bytes are two whole samples and two leftover bytes.
+        let inputList = GuardedBufferList(channelCounts: [1], sampleCounts: [3], fill: 1)
+        inputList.list[0].mDataByteSize = 10
+        let outputList = GuardedBufferList(channelCounts: [1], sampleCounts: [3])
+
+        GainProcessor.render(input: inputList.pointer, output: outputList.mutablePointer, gain: 0.5)
+
+        #expect(Array(outputList.samples(0).prefix(2)) == [0.5, 0.5])
+        inputList.assertGuardsIntact()
+        outputList.assertGuardsIntact()
+    }
+
+    @Test func testBuffersWithoutChannelsOccupyNoChannel() {
+        // A zero-channel input buffer is skipped, so the right channel pairs
+        // with the next buffer that does carry a channel.
+        let inputList = GuardedBufferList(channelCounts: [0, 1], sampleCounts: [2, 2], fill: 0)
+        inputList.write([-1, -0.5], to: 1)
+        let outputList = GuardedBufferList(channelCounts: [0, 1, 1], sampleCounts: [2, 2, 2])
+
+        GainProcessor.render(input: inputList.pointer, output: outputList.mutablePointer, gain: 0.5)
+
+        #expect(outputList.samples(1) == [-0.5, -0.25])
+        #expect(outputList.samples(2) == [0, 0])
+        inputList.assertGuardsIntact()
+        outputList.assertGuardsIntact()
+    }
 }
 
 /// An AudioBufferList whose buffers point into memory bracketed by sentinels,

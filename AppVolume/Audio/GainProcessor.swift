@@ -27,71 +27,70 @@ enum GainProcessor {
     /// Input and output channels are paired in order, so planar and
     /// interleaved buffers may be mixed. Output frames or channels that no
     /// input sample fills are set to silence. Access stays within each
-    /// buffer's `mDataByteSize`.
+    /// buffer's `mDataByteSize`. `input` and `output` must not overlap: the
+    /// output is silenced before it is filled.
+    ///
+    /// Runs on the audio I/O thread and allocates nothing.
     static func render(input: UnsafePointer<AudioBufferList>, output: UnsafeMutablePointer<AudioBufferList>, gain: Float) {
         let inputCount = Int(input.pointee.mNumberBuffers)
-        let inputs = (0..<inputCount).map { inputBuffer(at: $0, in: input) }
+        let inputBuffers = UnsafeRawPointer(input)
+            .advanced(by: MemoryLayout<AudioBufferList>.offset(of: \.mBuffers)!)
+            .assumingMemoryBound(to: AudioBuffer.self)
         let outputBuffers = UnsafeMutableAudioBufferListPointer(output)
-        let outputs = (0..<outputBuffers.count).map { outputBuffers[$0] }
+        let sampleSize = MemoryLayout<Float>.size
+        let effectiveGain = Self.effectiveGain(for: gain)
 
         // Silence whatever the input does not fill.
-        for buffer in outputs {
+        for index in 0..<outputBuffers.count {
+            let buffer = outputBuffers[index]
             if let data = buffer.mData {
                 memset(data, 0, Int(buffer.mDataByteSize))
             }
         }
 
-        let effectiveGain = Self.effectiveGain(for: gain)
-        for (inputChannel, outputChannel) in zip(channels(in: inputs), channels(in: outputs)) {
-            guard let inputBase = inputChannel.base, let outputBase = outputChannel.base else { continue }
-            let frames = min(inputChannel.frames, outputChannel.frames)
-            guard frames > 0 else { continue }
-            if inputChannel.stride == 1 && outputChannel.stride == 1 {
-                apply(
-                    input: UnsafeBufferPointer(start: inputBase, count: frames),
-                    output: UnsafeMutableBufferPointer(start: outputBase, count: frames),
-                    gain: effectiveGain)
-            } else {
-                for frame in 0..<frames {
-                    outputBase[frame * outputChannel.stride] = inputBase[frame * inputChannel.stride] * effectiveGain
+        // Walk the input channels with a cursor so each output channel pairs
+        // up with the input channel of the same position. An input buffer
+        // without data still occupies its channel positions.
+        var inputIndex = 0
+        var inputChannel = 0
+
+        outputLoop: for outputIndex in 0..<outputBuffers.count {
+            let outputBuffer = outputBuffers[outputIndex]
+            let outputChannels = Int(outputBuffer.mNumberChannels)
+            var outputFrames = 0
+            if outputChannels > 0, outputBuffer.mData != nil {
+                outputFrames = Int(outputBuffer.mDataByteSize) / (sampleSize * outputChannels)
+            }
+
+            for channel in 0..<outputChannels {
+                while inputIndex < inputCount, inputChannel >= Int(inputBuffers[inputIndex].mNumberChannels) {
+                    inputIndex += 1
+                    inputChannel = 0
                 }
+                guard inputIndex < inputCount else { break outputLoop }
+                let inputBuffer = inputBuffers[inputIndex]
+                let inputChannels = Int(inputBuffer.mNumberChannels)
+
+                if let inputData = inputBuffer.mData, let outputData = outputBuffer.mData {
+                    let inputFrames = Int(inputBuffer.mDataByteSize) / (sampleSize * inputChannels)
+                    let frames = min(inputFrames, outputFrames)
+                    if frames > 0 {
+                        let inputBase = inputData.assumingMemoryBound(to: Float.self) + inputChannel
+                        let outputBase = outputData.assumingMemoryBound(to: Float.self) + channel
+                        if inputChannels == 1 && outputChannels == 1 {
+                            apply(
+                                input: UnsafeBufferPointer(start: inputBase, count: frames),
+                                output: UnsafeMutableBufferPointer(start: outputBase, count: frames),
+                                gain: effectiveGain)
+                        } else {
+                            for frame in 0..<frames {
+                                outputBase[frame * outputChannels] = inputBase[frame * inputChannels] * effectiveGain
+                            }
+                        }
+                    }
+                }
+                inputChannel += 1
             }
         }
-    }
-
-    /// One channel of a buffer: `stride` samples apart, `frames` long.
-    private struct Channel {
-        let base: UnsafeMutablePointer<Float>?
-        let stride: Int
-        let frames: Int
-    }
-
-    /// Lists the channels of `buffers` in buffer order. A buffer without
-    /// data still occupies its channel positions with no frames.
-    private static func channels(in buffers: [AudioBuffer]) -> [Channel] {
-        var channels: [Channel] = []
-        for buffer in buffers {
-            let channelCount = Int(buffer.mNumberChannels)
-            let sampleSize = MemoryLayout<Float>.size
-            var frames = 0
-            var base: UnsafeMutablePointer<Float>?
-            if let data = buffer.mData {
-                frames = Int(buffer.mDataByteSize) / (sampleSize * max(channelCount, 1))
-                base = data.assumingMemoryBound(to: Float.self)
-            }
-            for offset in 0..<channelCount {
-                channels.append(Channel(base: base?.advanced(by: offset), stride: channelCount, frames: frames))
-            }
-        }
-        return channels
-    }
-
-    /// Reads buffer `index` of a constant list, whose buffers follow the
-    /// single `mBuffers` field contiguously.
-    private static func inputBuffer(at index: Int, in list: UnsafePointer<AudioBufferList>) -> AudioBuffer {
-        let buffers = UnsafeRawPointer(list)
-            .advanced(by: MemoryLayout<AudioBufferList>.offset(of: \.mBuffers)!)
-            .assumingMemoryBound(to: AudioBuffer.self)
-        return buffers[index]
     }
 }
