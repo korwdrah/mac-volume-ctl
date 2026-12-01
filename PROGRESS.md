@@ -71,8 +71,8 @@ flowchart TD
 
 **输入** — 指定的音频进程、默认输出设备、0–1 增益。**输出** — 可启动授权的实际应用包及上述音频控制接口。
 
-- [ ] 核实本机 SDK 与 Command Line Tools，建立 arm64 / macOS 14.2 的 SwiftPM 应用与测试 target，在 SETUP 记录复现命令。
-- [ ] 增加 `testGainAtZeroHalfAndUnity`，验证固定样本在 0、0.5、1 增益下的结果，随后实现 GainProcessor。
+- [x] 核实本机 SDK 与 Command Line Tools，建立 arm64 / macOS 14.2 的 SwiftPM 应用与测试 target，在 SETUP 记录复现命令。
+- [x] 增加 `testGainAtZeroHalfAndUnity`，验证固定样本在 0、0.5、1 增益下的结果，随后实现 GainProcessor。
 - [ ] 通过实际应用包验证系统音频权限，记录允许与拒绝后的实际 API 行为。
 - [ ] 指定一个真实发声进程，建立捕获、原声静音、增益和输出管线，验证单位增益和停止恢复。
 - [ ] 增加 `testPartialSessionFailureReleasesResources`，在各资源创建步骤失败时验证已创建资源均被释放，再通过真实错误路径复核正常出声。

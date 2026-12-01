@@ -92,8 +92,8 @@ scripts/build-app.sh
 
 **接口** — `GainProcessor.apply(input: UnsafeBufferPointer<Float>, output: UnsafeMutableBufferPointer<Float>, gain: Float)` 处理等长样本，有限增益限定在 0–1，非有限增益返回静音值。相同输入输出地址支持原地计算。
 
-- [ ] **准备** — 核实 Command Line Tools、SDK 和编译目标，建立 SwiftPM 可执行 target 与测试 target，确认测试可被发现。部署版本 `14.2`、arm64，固定 bundle ID，启用 Swift 6 语言模式，可执行 target 排除 Info.plist。单元测试不执行应用入口，不发起真实音频请求。
-- [ ] **Red** — 先创建以下测试，对尚无实际增益行为的 GainProcessor 执行，记录预期失败。
+- [x] **准备** — 核实 Command Line Tools、SDK 和编译目标，建立 SwiftPM 可执行 target 与测试 target，确认测试可被发现。部署版本 `14.2`、arm64，固定 bundle ID，启用 Swift 6 语言模式，可执行 target 排除 Info.plist。单元测试不执行应用入口，不发起真实音频请求。
+- [x] **Red** — 先创建以下测试，对尚无实际增益行为的 GainProcessor 执行，记录预期失败。
 
 ```swift
 import Testing
@@ -111,9 +111,9 @@ import Testing
 
 测试辅助函数 `render(_:gain:) -> [Float]` 在测试文件中分配等长输出，并调用上述 `apply`。同组增加 `testEmptyInput`、`testInPlaceProcessing` 和 `testInvalidGainProducesSilence`，初始共 4 条测试，非法输入包含 NaN、正负无穷，有限越界值分别限制到 0 和 1。
 
-- [ ] **Green** — 实现 apply，以等长 buffer 为调用前置条件，完成逐样本增益、有限值范围限制和空输入处理。
-- [ ] **验证** — 用 `swift test list` 确认该 suite 中的 4 条测试，再运行 `swift test --filter AppVolumeTests.GainProcessorTests`，核对执行名称和数量为 4。全部通过后执行 `swift build` 和 `scripts/build-app.sh`，记录实际命令和 Swift、Command Line Tools 版本。
-- [ ] **Refactor / 提交** — 清理测试辅助逻辑，重跑同组测试，提交 `feat(audio): add tested gain processing`。
+- [x] **Green** — 实现 apply，以等长 buffer 为调用前置条件，完成逐样本增益、有限值范围限制和空输入处理。
+- [x] **验证** — 用 `swift test list` 确认该 suite 中的 4 条测试，再运行 `swift test --filter AppVolumeTests.GainProcessorTests`，核对执行名称和数量为 4。全部通过后执行 `swift build` 和 `scripts/build-app.sh`，记录实际命令和 Swift、Command Line Tools 版本。
+- [x] **Refactor / 提交** — 清理测试辅助逻辑，重跑同组测试，提交 `feat(audio): add tested gain processing`。
 
 ## 任务 2 — 原子增益与音频块处理
 
