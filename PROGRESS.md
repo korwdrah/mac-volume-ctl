@@ -12,11 +12,9 @@
 
 验收使用“未执行、通过、失败、阻塞”状态。每次更新同步修改工作项、验收表、证据记录及总分。需求改变时同步更新 PRD 和对应验收要求，并记录权重变化。
 
-## 开发方案
+## 架构入口
 
-**架构方案** — 使用 Swift 实现原生 macOS 应用，SwiftUI 承载菜单栏面板，AppKit 提供应用身份和图标。Core Audio process taps 负责逐应用音频处理，串行控制流程管理音频资源生命周期，界面通过主线程模型读取控制状态。先运行音频原型，再确认并固化实际音频管线。
-
-**技术栈** — Swift、SwiftUI、AppKit、Core Audio、ServiceManagement、SwiftPM 应用与测试 target（Command Line Tools）、Swift Testing、本地设置存储、DMG 打包工具。
+技术方案、模块职责、文件布局和接口约定见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 全局约束
 
@@ -64,44 +62,6 @@ flowchart TD
 ```
 
 默认按 M1 → M2 → M3 → M4 → M5 → M6 → M7 顺序开发。M3 和 M4 在接口稳定后具备并行条件。每个模块可包含多个可独立审查的提交，完成条件以对应工作项为准。
-
-## 文件与接口安排
-
-以下为拟创建结构，实施时依据 M1 的实际验证调整，并同步本计划。
-
-| 路径 | 职责 |
-| --- | --- |
-| `Package.swift` | macOS 应用、C 增益状态与测试 target，arm64、部署版本和构建配置 |
-| `AppVolume/AppVolumeApp.swift` | 应用入口、菜单栏、启动和退出衔接 |
-| `AppVolume/Info.plist` | 应用身份、菜单栏应用配置、音频权限说明 |
-| `AppVolume/Audio/AudioController.swift` | 单应用音频会话集合，增益更新、停止与失败清理 |
-| `AppVolume/Audio/ProcessTapSession.swift` | 单组进程的 tap、聚合设备、音频输入输出资源 |
-| `AppVolume/Audio/GainProcessor.swift` | 0–1 增益及静音处理 |
-| `AppVolume/Applications/ApplicationRegistry.swift` | 音频进程发现、可见应用归并、应用退出处理 |
-| `AppVolume/Applications/AudioApplication.swift` | 应用稳定身份、显示信息及当前音频进程集合 |
-| `AppVolume/Settings/VolumeSettingsStore.swift` | 音量、静音、静音前音量的持久化和恢复 |
-| `AppVolume/Settings/LoginItemController.swift` | 登录启动状态读取与变更 |
-| `AppVolume/UI/VolumePanelModel.swift` | 主线程状态，用户意图到音频和设置的协调 |
-| `AppVolume/UI/VolumePanel.swift` | 列表、音量、静音、状态及设置入口 |
-| `AppVolume/Audio/OutputDeviceMonitor.swift` | 系统默认输出、设备可用性及格式变化 |
-| `AppVolume/Resources/en.lproj/Localizable.strings`、`AppVolume/Resources/zh-Hans.lproj/Localizable.strings` | 简体中文和英文文案，由 SwiftPM 处理并随应用打包 |
-| `AppVolume/UI/Localization.swift` | 定位应用内的本地化资源 bundle，为界面与错误文案提供一致读取入口 |
-| `AppVolumeTests/` | 增益、状态转换、应用归并及资源失败回归测试 |
-| `scripts/build-app.sh`、`scripts/package-dmg.sh` | 可复现构建与打包，build-app.sh 组装并签名 AppVolume.app |
-| `README.md`、`docs/SETUP.md` | 使用入口、开发、安装、授权及发布步骤 |
-| `docs/acceptance/` | 实际执行后产生的验收记录 |
-
-核心接口约定如下，音频回调与资源操作的实现细节在 M1 固化。
-
-- `ApplicationID` 为 `Hashable`、`Codable` 的稳定身份，优先使用所属应用 bundle ID，无 bundle ID 时使用规范化可执行文件路径，PID 仅作为当前会话信息。
-- `AudioApplication` 包含 `id: ApplicationID`、`name: String`、`icon: NSImage?`、`processIDs: [AudioObjectID]`。
-- `ApplicationRegistry.refresh() throws -> [AudioApplication]` 返回归并后的当前应用，内部保留已发现且尚未退出的暂停应用。
-- `VolumeSettings` 包含 `volume: Double`、`isMuted: Bool`、`previousAudibleVolume: Double`，音量使用 0–1 值。
-- `VolumeSettingsStore.load(for: ApplicationID) -> VolumeSettings` 与 `save(_: VolumeSettings, for: ApplicationID) throws` 管理持久化。
-- `AudioController.start(application: AudioApplication, settings: VolumeSettings) throws` 建立或更新会话，`setGain(_: Float, for: ApplicationID)` 更新有效增益，`stop(applicationID: ApplicationID)` 和 `stopAll()` 释放资源。
-- `ControlStatus` 为 `starting`、`active`、`unavailable`、`stopped`，`AudioController` 通过 `onStatusChange: ((ApplicationID, ControlStatus) -> Void)?` 发布变化，UI 在主线程消费。
-- `OutputDeviceMonitor.start(onChange: @escaping () -> Void) throws` 注册设备变化，`stop()` 撤销监听。变化触发后由音频控制器串行读取最新设备并重建会话。
-- `VolumePanelModel.setVolume(_: Double, for: ApplicationID)`、`toggleMute(for: ApplicationID)` 统一更新设置及有效增益，避免 UI 直接操作音频资源。
 
 ## M1 工程与音频原型
 
@@ -278,3 +238,4 @@ M4 可先以 VolumeSettings 接口和测试数据开发。用户可见的完整�
 | 2026-11-30 | 在 specs/plans 增加 M1 TDD 计划，关联 A01–A03，T1 待开始 | 10% |
 | 2026-12-01 | M1 构建基线改为 SwiftPM 与 Command Line Tools，测试框架改为 Swift Testing，不依赖完整 Xcode | 10% |
 | 2026-12-01 | 补齐具名 suite 与测试数量检查、本地化资源打包和读取约定，自签证书授权效果待验证 | 10% |
+| 2026-12-01 | 将架构与接口集中到 ARCHITECTURE.md，AGENTS 引用架构文档 | 10% |

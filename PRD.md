@@ -115,7 +115,7 @@ Developer ID 证书要求付费会员，公证需要符合 Apple 的签名要求
 
 逐项验收要求、权重和结果记录见 [PROGRESS.md](PROGRESS.md)。需求实现、验收通过和实际发布均须有相应证据。构建成功只能证明构建环节通过。
 
-模块划分、依赖关系、拟建文件和实施步骤统一在 [PROGRESS.md](PROGRESS.md) 中维护。
+技术架构、模块职责、拟建文件与接口见 [ARCHITECTURE.md](ARCHITECTURE.md)。开发阶段依赖、实施步骤和完成状态在 [PROGRESS.md](PROGRESS.md) 中维护。
 
 第一版完成时须交付可运行源码、开发与发布 setup、Apple Silicon DMG、GitHub Release，以及目标应用和蓝牙场景的验收记录。尚未通过或尚未验证的项目必须明确记录。
 

@@ -66,7 +66,7 @@
 | `docs/SETUP.md` | 环境、构建、测试、启动和授权步骤 |
 | `docs/acceptance/m1-audio-prototype.md` | 实测环境、命令、测量结果及 A01–A03 证据 |
 
-M1 的 PrototypeAudioController 和临时面板在后续模块接入正式应用身份与菜单栏时整合。PROGRESS 中面向完整应用的 AudioController 接口在 M2/M3 接入，M1 先保持单会话边界。
+M1 的 PrototypeAudioController 和临时面板在后续模块接入正式应用身份与菜单栏时整合。[ARCHITECTURE.md](../../ARCHITECTURE.md) 中面向完整应用的 AudioController 接口在 M2/M3 接入，M1 先保持单会话边界。
 
 ## TDD 执行规则
 
