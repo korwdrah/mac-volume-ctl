@@ -84,6 +84,7 @@ final class PrototypeAudioController: ObservableObject {
             let processObject = try resolveProcess(pid)
             let outputDevice = try defaultOutput()
             try session.start(processObjects: [processObject], outputDeviceID: outputDevice, gain: gain)
+            if audioCapturePermission() == .denied { throw ControllerError.audioCaptureDenied }
             state = .running
         } catch {
             // The session rolls itself back; stop() retries whatever is left.

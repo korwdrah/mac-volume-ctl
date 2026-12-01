@@ -56,6 +56,22 @@ import Testing
         #expect(backend.events.isEmpty)
     }
 
+    @Test func testPermissionDeniedDuringIORegistrationRollsBack() {
+        var permission = PrototypeAudioController.AudioCapturePermission.unknown
+        let (controller, backend) = makeController(permission: { permission })
+        backend.onEvent = { event in
+            if case .createIOProc = event { permission = .denied }
+        }
+
+        #expect(throws: PrototypeAudioController.ControllerError.audioCaptureDenied) {
+            try controller.start(pid: tonePID)
+        }
+        #expect(controller.state == .failed)
+        #expect(controller.permissionSettingsNeeded)
+        #expect(backend.isFullyReleased)
+        #expect(backend.events.map(\.stepName).suffix(4) == ["stopDevice", "destroyIOProc", "destroyAggregate", "destroyTap"])
+    }
+
     @Test(arguments: [PrototypeAudioController.AudioCapturePermission.unknown, .allowed])
     func testUndecidedOrAllowedPermissionStarts(permission: PrototypeAudioController.AudioCapturePermission) throws {
         let (controller, backend) = makeController(permission: { permission })
